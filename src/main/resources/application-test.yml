@@ -1,0 +1,29 @@
+# Test profile: fully self-contained. Uses an in-memory H2 database in
+# PostgreSQL-compatibility mode and disables Redis + Kafka so the test suite
+# (and CI) needs no external infrastructure.
+spring:
+  datasource:
+    url: jdbc:h2:mem:stockpilot;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+    show-sql: false
+
+stockpilot:
+  redis:
+    enabled: false
+  kafka:
+    enabled: false
+  seed:
+    enabled: false
+  security:
+    jwt:
+      secret: dGVzdC1zZWNyZXQtc3RvY2twaWxvdC1qd3Qtc2lnbmluZy1rZXktZm9yLXVuaXQtdGVzdHM=
+      access-expiration-ms: 900000
+      refresh-expiration-ms: 604800000

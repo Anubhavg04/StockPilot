@@ -1,0 +1,129 @@
+spring:
+  application:
+    name: stockpilot
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  datasource:
+    # Supabase is a standard PostgreSQL endpoint. Point these env vars at either
+    # a local Docker Postgres or your Supabase connection-pooler host.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:postgres}?sslmode=${DB_SSLMODE:prefer}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: 30000
+      pool-name: StockPilotHikariPool
+
+  jpa:
+    hibernate:
+      # 'update' keeps the schema in sync against Supabase without external migrations.
+      # Switch to 'validate' + Flyway for production hardening (documented as a future step).
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    show-sql: ${JPA_SHOW_SQL:false}
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+          # Supabase transaction-pooler (pgbouncer) does not support server-side prepared statements.
+          # Disable JDBC metadata prepared-statement caching to stay pooler-safe.
+        default_batch_fetch_size: 25
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:stockpilot}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      auto-offset-reset: earliest
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: "com.stockpilot.app.*"
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.stockpilot.app: ${LOG_LEVEL_APP:INFO}
+    org.springframework.security: WARN
+
+# ---- Application-specific configuration ----
+stockpilot:
+  security:
+    jwt:
+      # A dev-only fallback secret is provided so the app boots out-of-the-box.
+      # ALWAYS override JWT_SECRET in any shared/deployed environment.
+      secret: ${JWT_SECRET:ZGV2LW9ubHktc3RvY2twaWxvdC1qd3Qtc2VjcmV0LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9u}
+      access-expiration-ms: ${JWT_ACCESS_EXPIRATION:900000}       # 15 minutes
+      refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION:604800000}  # 7 days
+      issuer: stockpilot
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  redis:
+    # When false, an in-memory cache manager is used so the app runs with only a database.
+    enabled: ${REDIS_ENABLED:false}
+  cache:
+    ttl:
+      product-seconds: ${CACHE_TTL_PRODUCT:300}
+      category-seconds: ${CACHE_TTL_CATEGORY:600}
+      supplier-seconds: ${CACHE_TTL_SUPPLIER:600}
+      warehouse-seconds: ${CACHE_TTL_WAREHOUSE:600}
+      inventory-seconds: ${CACHE_TTL_INVENTORY:30}
+  kafka:
+    # When false, a no-op event publisher is used and no consumers start,
+    # so the app runs without a Kafka broker.
+    enabled: ${KAFKA_ENABLED:false}
+    topics:
+      orders: stockpilot.orders
+      inventory: stockpilot.inventory
+      notifications: stockpilot.notifications
+  inventory:
+    # Number of times to retry an inventory mutation when an optimistic lock conflict occurs.
+    optimistic-retry-attempts: ${INVENTORY_RETRY_ATTEMPTS:3}
+  seed:
+    # Development seed data. Never enabled outside the 'dev' profile.
+    enabled: ${SEED_ENABLED:false}

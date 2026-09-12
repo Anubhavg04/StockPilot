@@ -1,0 +1,16 @@
+# Development profile.
+# Enables SQL logging, verbose app logging and the development data seeder.
+# Redis and Kafka remain OFF by default so the app boots with only a database
+# (e.g. your Supabase instance). Turn them on via REDIS_ENABLED / KAFKA_ENABLED
+# once those services are available (the bundled docker-compose does this for you).
+spring:
+  jpa:
+    show-sql: ${JPA_SHOW_SQL:true}
+
+logging:
+  level:
+    com.stockpilot.app: DEBUG
+
+stockpilot:
+  seed:
+    enabled: ${SEED_ENABLED:true}
