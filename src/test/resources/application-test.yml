@@ -1,0 +1,71 @@
+# Test profile: fully self-contained. No Supabase, no Redis, no Kafka, no
+# external service of any kind is contacted by the test suite.
+spring:
+  datasource:
+    # H2 in PostgreSQL compatibility mode, so the JPA mappings exercised here
+    # stay close to the production dialect.
+    url: jdbc:h2:mem:stockpilot-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+    hikari:
+      maximum-pool-size: 8
+      pool-name: StockPilotTestPool
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        default_batch_fetch_size: 25
+
+  # Redis and Kafka auto-configuration is switched off outright so a test can
+  # never silently depend on a broker or cache server being reachable.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+
+logging:
+  level:
+    com.stockpilot.app: WARN
+    org.hibernate: WARN
+    org.springframework: WARN
+
+stockpilot:
+  security:
+    jwt:
+      # Test-only signing key. Deliberately not a real secret and never used
+      # outside this profile.
+      secret: dGVzdC1vbmx5LXN0b2NrcGlsb3Qtand0LXNpZ25pbmcta2V5LW5vdC1hLXJlYWwtc2VjcmV0
+      access-expiration-ms: 900000
+      refresh-expiration-ms: 604800000
+      issuer: stockpilot
+  cors:
+    allowed-origins: http://localhost:5173
+  redis:
+    enabled: false
+  cache:
+    ttl:
+      product-seconds: 300
+      category-seconds: 600
+      supplier-seconds: 600
+      warehouse-seconds: 600
+      inventory-seconds: 30
+  kafka:
+    enabled: false
+    topics:
+      orders: stockpilot.orders
+      inventory: stockpilot.inventory
+      notifications: stockpilot.notifications
+  inventory:
+    # Raised above the production default so the concurrency test converges
+    # deterministically instead of surfacing a 409 on contention.
+    optimistic-retry-attempts: 40
+  seed:
+    enabled: false
